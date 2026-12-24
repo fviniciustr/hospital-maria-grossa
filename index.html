@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hospital Maria Grossa — Sinal Vital (RPG Isométrico)</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Barra Superior Compacta -->
+    <header id="top-bar">
+      <div class="brand-group">
+        <span class="cross-badge" aria-hidden="true">+</span>
+        <div class="brand-titles">
+          <h1>HOSPITAL MARIA GROSSA</h1>
+          <span class="subtitle" id="wing-indicator">Entrada Central • Sinal Vital 1.0</span>
+        </div>
+      </div>
+
+      <div class="top-stats">
+        <div class="stat-pill" title="Horário do Plantão">
+          <span class="pill-icon">🕒</span>
+          <span id="shift-clock">23:40</span>
+        </div>
+        <div class="stat-pill pill-teal" id="rep-pill" title="Reputação do Hospital (0 a 10)">
+          <span id="rep-text">REP 5</span>
+        </div>
+        <div class="stat-pill pill-teal" id="sup-pill" title="Suprimentos do Setor (0 a 6)">
+          <span id="sup-text">SUP 4</span>
+        </div>
+        <div class="stat-pill" title="Progresso das Tarefas do Plantão">
+          <span class="pill-icon">📋</span>
+          <span id="quest-progress">0/6 Tarefas</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-zoom-out" class="pixel-btn icon-btn" title="Afastar Câmera (-)">−</button>
+        <button id="btn-zoom-in" class="pixel-btn icon-btn" title="Aproximar Câmera (+)">+</button>
+        <button id="btn-case" class="pixel-btn" title="Folha de Caso & Diretório (P)">Caso</button>
+        <button id="btn-sheet" class="pixel-btn" title="Ficha Sinal Vital (C)">Ficha <span id="sheet-pts-badge" class="pts-badge hidden">!</span></button>
+        <button id="btn-labels-toggle" class="pixel-btn" title="Alternar Nomes dos Setores (L)">Nomes</button>
+        <button id="btn-minimap-toggle" class="pixel-btn" title="Alternar Mapa (M)">Mapa</button>
+        <button id="btn-sound-toggle" class="pixel-btn" title="Ligar/Desligar Som">Som: ON</button>
+        <button id="btn-help" class="pixel-btn" title="Referência Rápida (Sinal Vital)">?</button>
+        <button id="btn-fullscreen" class="pixel-btn icon-btn" title="Tela Cheia">⛶</button>
+      </div>
+    </header>
+
+    <!-- Palco Principal do Jogo Isométrico -->
+    <main id="game-stage">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- HUD Superior Esquerdo: Funcionário + PV/Estresse/PD + Caso + Missões -->
+      <aside id="hud-left" class="hud-panel hidden">
+        <div class="employee-card pixel-box">
+          <canvas id="hud-portrait" width="44" height="44"></canvas>
+          <div class="employee-info">
+            <div class="employee-name" id="hud-char-name">Dra. Helena</div>
+            <div class="employee-role" id="hud-char-role">Médica de Plantão</div>
+            <div class="rpg-mini-row">
+              <span id="hud-level-tag">NV 1 • BT +2</span>
+              <span id="hud-hp-text">PV 17/17</span>
+              <span id="hud-pd-text" class="pd-tag">PD 2/3</span>
+            </div>
+            <div class="hearts-row" id="hud-hearts" title="Pontos de Vida (PV)"></div>
+            <div class="stamina-wrap" title="Fôlego / Energia (Shift para correr)">
+              <div class="stamina-fill" id="hud-stamina-bar"></div>
+            </div>
+            <div class="stress-wrap" title="Estresse Emocional (0 → Máximo = Colapso Momentâneo)">
+              <div class="stress-fill" id="hud-stress-bar"></div>
+              <span class="stress-label" id="hud-stress-text">EST 0/16</span>
+            </div>
+            <div class="hud-res-row">
+              <span id="hud-res-text">REP 5 • SUP 4</span>
+              <span id="hud-cond-badges" class="hud-cond-badges"></span>
+            </div>
+            <div class="xp-wrap" title="Marcos de Carreira (3 Marcos = +1 Nível)">
+              <div class="xp-fill" id="hud-xp-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <button id="hud-case-summary" class="case-mini-card pixel-box" title="Abrir Folha de Caso Médico [P]">
+          <div class="case-mini-title">
+            <span>CASO: DONA CÉLIA</span>
+            <span id="hud-case-turn">T0</span>
+          </div>
+          <div class="case-mini-bars">
+            <span id="hud-conduta-mini" class="mini-ok">Cond. 0/6</span>
+            <span id="hud-det-mini" class="mini-risk">Det. 0/6</span>
+            <span id="hud-clues-mini" class="mini-clue">Pistas 0</span>
+          </div>
+        </button>
+
+        <div class="quest-card pixel-box">
+          <div class="quest-header">
+            <span>PLANTÃO ATIVO</span>
+            <button id="btn-toggle-quests" class="mini-btn" title="Recolher/Expandir">▾</button>
+          </div>
+          <ul id="quest-list" class="quest-list"></ul>
+        </div>
+      </aside>
+
+      <!-- HUD Superior Direito: Minimapa Isométrico -->
+      <aside id="hud-right" class="hud-panel hidden">
+        <div class="minimap-card pixel-box">
+          <div class="minimap-header">
+            <span>PLANTA DO HOSPITAL</span>
+            <span class="minimap-key">M</span>
+          </div>
+          <canvas id="minimap-canvas" width="184" height="132"></canvas>
+          <div class="minimap-legend">
+            <span><i class="dot dot-you"></i>Você</span>
+            <span><i class="dot dot-staff"></i>Equipe</span>
+            <span><i class="dot dot-obj"></i>Objetivo</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Prompt de Interação Flutuante -->
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <span class="key-cap" id="interact-key">E</span>
+        <span id="interact-label">Examinar</span>
+      </div>
+
+      <!-- Notificações Toast -->
+      <div id="toast-container" aria-live="polite"></div>
+
+      <!-- Caixa de Diálogo / Testes Sinal Vital -->
+      <section id="dialogue-box" class="dialogue-box pixel-box hidden" role="dialog" aria-live="polite">
+        <div class="dialogue-portrait-wrap">
+          <canvas id="dialogue-portrait" width="56" height="56"></canvas>
+        </div>
+        <div class="dialogue-body">
+          <div class="dialogue-speaker" id="dialogue-speaker">Personagem</div>
+          <p class="dialogue-text" id="dialogue-text"></p>
+          <div id="dialogue-tactics" class="dialogue-tactics hidden"></div>
+          <div class="dialogue-choices" id="dialogue-choices"></div>
+          <div class="dialogue-hint" id="dialogue-hint">Pressione [E], [Espaço] ou clique para continuar ▸</div>
+        </div>
+      </section>
+
+      <!-- Barra Inferior RPG (Hotbar) -->
+      <nav id="hud-hotbar" class="hotbar-wrap pixel-box hidden" aria-label="Inventário do Funcionário">
+        <div id="hotbar-slots" class="hotbar-slots"></div>
+        <div class="hotbar-footer">
+          <span id="active-item-name">Folha de Caso & Prancheta [P]</span>
+          <span class="controls-mini">WASD/Setas: Mover • E: Interagir • P: Caso • C: Ficha • F: Lanterna</span>
+        </div>
+      </nav>
+
+      <!-- Controles Virtuais para Telas Táteis -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="dpad">
+          <button class="dpad-btn d-up" data-dir="up" aria-label="Subir">▲</button>
+          <button class="dpad-btn d-left" data-dir="left" aria-label="Esquerda">◀</button>
+          <button class="dpad-btn d-center" data-action="interact" aria-label="Interagir">E</button>
+          <button class="dpad-btn d-right" data-dir="right" aria-label="Direita">▶</button>
+          <button class="dpad-btn d-down" data-dir="down" aria-label="Descer">▼</button>
+        </div>
+        <div class="touch-actions">
+          <button class="pixel-btn" data-action="flashlight">🔦 Luz</button>
+          <button class="pixel-btn" data-action="sprint">⚡ Correr</button>
+        </div>
+      </div>
+
+      <!-- Tela Inicial / Criação de Personagem Sinal Vital 1.0 -->
+      <div id="title-overlay" class="modal-overlay">
+        <div class="title-card pixel-box sv-title-card">
+          <div class="title-banner">
+            <div class="banner-emblem">+</div>
+            <div>
+              <span class="banner-tag">SINAL VITAL • ED. 1.0 • CASO: "A COR AZUL DO 4º ANDAR"</span>
+              <h2>HOSPITAL MARIA GROSSA</h2>
+              <p class="banner-desc">
+                Explore o quarteirão hospitalar completo (42 leitos, 3 salas cirúrgicas, Sala de Parto, Imagem, Lab,
+                Farmácia, Refeitório e Cozinha) aplicando as regras oficiais de <strong>Sinal Vital</strong>:
+                21 Especialidades, 6 Defesas, Relógios, Pistas, Hipóteses, Estresse, PD, REP e SUP.
+              </p>
+            </div>
+          </div>
+
+          <div class="role-section">
+            <h3>FICHAS PRONTAS (OU PERSONALIZE ABAIXO):</h3>
+            <div id="role-grid" class="role-grid sv-preset-grid"></div>
+          </div>
+
+          <div class="sv-builder-wrap">
+            <div class="sv-builder-row">
+              <label class="sv-field">
+                <span>Nome do Personagem</span>
+                <input id="sv-name-input" type="text" maxlength="34" value="Dra. Helena Vasconcelos">
+              </label>
+              <label class="sv-field">
+                <span>Tom da Campanha</span>
+                <select id="sv-tone-select"></select>
+              </label>
+            </div>
+
+            <div class="sv-builder-row three">
+              <label class="sv-field">
+                <span>Função (Cap. 4.3)</span>
+                <select id="sv-func-select"></select>
+              </label>
+              <label class="sv-field">
+                <span>Bônus +1 da Função</span>
+                <select id="sv-func-attr-select"></select>
+              </label>
+              <label class="sv-field">
+                <span>Origem (Cap. 4.4)</span>
+                <select id="sv-origin-select"></select>
+              </label>
+            </div>
+
+            <div id="sv-func-extra-wrap" class="sv-builder-row hidden">
+              <label class="sv-field">
+                <span>Especialidade Opcional da Função</span>
+                <select id="sv-func-extra-select"></select>
+              </label>
+            </div>
+
+            <div class="attr-builder-section">
+              <div class="attr-builder-header">
+                <h3>VALORES FIXOS (15 • 14 • 13 • 12 • 10 • 8) + BÔNUS:</h3>
+                <span class="pts-pill" id="sv-array-hint">Clique em trocar para permutar</span>
+              </div>
+              <div id="creation-attr-grid" class="creation-attr-grid"></div>
+              <div id="creation-derived-preview" class="creation-derived-preview"></div>
+              <div id="creation-defenses-preview" class="creation-defenses-preview"></div>
+            </div>
+
+            <div class="sv-equip-section">
+              <div class="attr-builder-header">
+                <h3>EQUIPAMENTOS EXTRAS (ATÉ 3 — CAP. 4.7):</h3>
+                <span class="pts-pill" id="sv-equip-count">3/3</span>
+              </div>
+              <div id="sv-equip-grid" class="sv-equip-grid"></div>
+            </div>
+
+            <div class="sv-builder-row three">
+              <label class="sv-field">
+                <span>Convicção</span>
+                <input id="sv-conviction-input" type="text" maxlength="100">
+              </label>
+              <label class="sv-field">
+                <span>Tensão</span>
+                <input id="sv-tension-input" type="text" maxlength="100">
+              </label>
+              <label class="sv-field">
+                <span>Vínculo</span>
+                <input id="sv-bond-input" type="text" maxlength="100">
+              </label>
+            </div>
+          </div>
+
+          <div class="title-footer">
+            <div class="quick-controls">
+              <span><strong>WASD / Setas</strong> ou <strong>Clique</strong> para andar • <strong>E</strong> Interagir</span>
+              <span><strong>P</strong> Folha de Caso & Relógios • <strong>C</strong> Ficha Sinal Vital</span>
+              <span><strong>F</strong> Lanterna • <strong>L</strong> Nomes • <strong>M</strong> Mapa</span>
+            </div>
+            <button id="btn-start-game" class="pixel-btn primary-btn">INICIAR PLANTÃO ▸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal de Ficha / Folha de Caso / Diretório / Raio-X / Ajuda -->
+      <div id="info-modal" class="modal-overlay hidden">
+        <div class="info-card pixel-box">
+          <div class="info-header">
+            <h3 id="info-modal-title">Guia do Plantão</h3>
+            <button id="btn-close-info" class="pixel-btn icon-btn">✕</button>
+          </div>
+          <div id="info-modal-body" class="info-body"></div>
+        </div>
+      </div>
+
+      <!-- Overlay de Rolagem de Dados (Sinal Vital: d20 / 2d20 + Refazer PD / Mãos Firmes) -->
+      <div id="dice-overlay" class="modal-overlay hidden" role="dialog" aria-live="polite">
+        <div class="dice-card pixel-box">
+          <div id="dice-title" class="dice-title">TESTE SINAL VITAL</div>
+          <div id="dice-mode-tag" class="dice-mode-tag">1d20</div>
+          <div class="dice-stage">
+            <div id="dice-face" class="dice-face">20</div>
+            <div id="dice-face-2" class="dice-face dice-face-sec hidden">10</div>
+          </div>
+          <div id="dice-formula" class="dice-formula">1d20 + 0 vs ND 13</div>
+          <div id="dice-outcome" class="dice-outcome hidden">SUCESSO</div>
+          <p id="dice-narrative" class="dice-narrative"></p>
+          <div id="dice-rewards" class="dice-rewards"></div>
+          <div id="dice-actions" class="dice-actions"></div>
+          <button id="btn-dice-continue" class="pixel-btn primary-btn hidden">CONTINUAR ▸</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Scripts do Jogo (ordem de dependência; funciona em http:// e file://) -->
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/rpg.js"></script>
+  <script defer src="js/cases.js"></script>
+  <script defer src="js/map.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/engine.js"></script>
+</body>
+</html>
